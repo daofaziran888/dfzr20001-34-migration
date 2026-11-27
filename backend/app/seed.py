@@ -573,9 +573,9 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
   'pending': False,
   'abnormal': False,
   '留样编号': 'SAMP-0003',
-  '取样节点': '样品留样样例3',
+  '取样节点': '萎凋#9',
   '样品形态': '样品留样样例3',
-  '保存期限': '2026-09-03',
+  '保存期限': '2027-09-03',
   '登记编号': 'SAMP-0003',
   '负责人': '样品留样样例3',
   '生效版本': '样品留样样例3',
@@ -653,3 +653,42 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
   '生效版本': '内审巡查样例3',
   '备注说明': '内审巡查样例3'}]
 }
+
+
+def _pad_process_records() -> None:
+    """补足工序记录编号，保证萎凋第 9/90 条与杀青第 9 条在示例数据里真实存在。
+
+    演示旧标签迁移时，需要能直观看到「萎凋#9」只落在萎凋第 9 条记录上。
+    """
+    targets = {"withering": 90, "fixing": 9}
+    prefixes = {"withering": "WITH", "fixing": "FIXI"}
+    defaults = {
+        "withering": {
+            "摊晾厚度": "5", "翻动次数": "6", "失水率": "30", "萎凋时长": "6",
+            "负责人": "制茶师", "生效版本": "v1", "备注说明": "补足编号记录",
+        },
+        "fixing": {
+            "锅温设定": "200", "杀青时长": "3", "投叶量": "5", "失重率": "10",
+            "负责人": "制茶师", "生效版本": "v1", "备注说明": "补足编号记录",
+        },
+    }
+    for module, target in targets.items():
+        rows = SEED_ROWS.setdefault(module, [])
+        existing = {int(row.get("id", 0)) for row in rows}
+        for entry_id in range(1, target + 1):
+            if entry_id in existing:
+                continue
+            prefix = prefixes[module]
+            row = {
+                "id": entry_id,
+                "status": "已确认",
+                "pending": False,
+                "abnormal": False,
+                **defaults[module],
+                "登记编号": f"{prefix}-{entry_id:04d}",
+            }
+            rows.append(row)
+        rows.sort(key=lambda item: int(item.get("id", 0)))
+
+
+_pad_process_records()

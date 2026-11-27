@@ -24,6 +24,14 @@ class Store:
         self._idempotency: dict[str, dict[str, Any]] = {}
         # 冻结标记：被不合格处置关联的记录 id -> True
         self._frozen: dict[tuple[str, int], str] = {}
+        # 留样节点的旧标签待核记录
+        self._sample_reviews: list[dict[str, Any]] = []
+        # 留样取样节点更正记录（含是否生效、原复检任务受理结果）
+        self._sample_corrections: list[dict[str, Any]] = []
+        # 工序复检任务（同一瓶样品同一时间只允许一条进行中的任务）
+        self._sample_rechecks: list[dict[str, Any]] = []
+        # 复检结果受理流水（有效/重复都留痕，但只有 valid=True 计入有效记录）
+        self._sample_recheck_results: list[dict[str, Any]] = []
         # 初始化建种子血缘索引
         self._build_lineage_from_seed()
 
@@ -133,6 +141,28 @@ class Store:
 
     def get_frozen_reason(self, module: str, entry_id: int) -> str | None:
         return self._frozen.get((module, entry_id))
+
+    # ── 留样待核 / 更正 / 复检 ──
+
+    @property
+    def sample_reviews(self) -> list[dict[str, Any]]:
+        """旧标签无法匹配工序时留下的待核记录。"""
+        return self._sample_reviews
+
+    @property
+    def sample_corrections(self) -> list[dict[str, Any]]:
+        """留样取样节点更正流水，含生效标记与原复检任务受理结果。"""
+        return self._sample_corrections
+
+    @property
+    def sample_rechecks(self) -> list[dict[str, Any]]:
+        """工序复检任务。"""
+        return self._sample_rechecks
+
+    @property
+    def sample_recheck_results(self) -> list[dict[str, Any]]:
+        """复检结果受理流水，valid=False 表示重复提交。"""
+        return self._sample_recheck_results
 
     # ── 重量/损耗计算辅助 ──
 

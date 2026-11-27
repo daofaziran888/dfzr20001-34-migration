@@ -36,5 +36,9 @@ def overview() -> dict[str, object]:
 
 # 资源路由含 /api/{module}，必须放在 health / overview 之后注册，
 # 否则固定路径会被动态路径抢先匹配。
-for module in ROUTERS:
+# 同时 sample_routes / process_routes 这类固定前缀路由要先于动态路由注册。
+from app.routers import sample_routes, process_routes, resource, pipeline_routes
+
+order = [sample_routes, process_routes, resource, pipeline_routes]
+for module in order:
     app.include_router(module.router)

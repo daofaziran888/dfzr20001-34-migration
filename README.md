@@ -76,6 +76,23 @@ npm run dev
   `frontend/src/domain/<模块>.ts`，用于承载真实业务差异并维持36题位容量。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+- 留样取样节点以「工序模块 + 记录 ID」为唯一有效关联，标签格式为 `工序中文名#记录ID`
+  （如 `萎凋#9`）；旧中文标签只在留样工作台检索与待核，不参与工序匹配。
+- 工序工作台只按当前有效的留样关联发起复检，同一瓶留样同一时间只能有一条进行中的
+  复检任务；取样节点更正后原任务失效，其结果不受理也不会改记到新工序。
+
+## 留样与复检接口
+
+| 接口 | 说明 |
+| --- | --- |
+| `GET /api/sample/pending` | 待核记录（旧标签未匹配工序） |
+| `GET /api/sample?旧标签=萎凋#9` | 留样工作台按旧标签检索 |
+| `GET /api/sample/{id}/node` | 当前取样节点、待核原因与更正记录 |
+| `POST /api/sample/{id}/correct-node` | 修正取样节点（工序 + 记录 ID） |
+| `GET /api/sample/{id}/trace` | 更正是否生效、原复检任务受理结果、有效复检记录 |
+| `GET /api/process/{module}/{entry}/samples` | 工序工作台可见的有效留样 |
+| `POST /api/process/rechecks/claim` | 领取复检任务（同一样品只允许一个工序领取） |
+| `POST /api/process/rechecks/{task}/result` | 提交复检结果（重复提交不增加有效记录） |
 
 领域：应用开发
 子方向：web前端/全栈开发

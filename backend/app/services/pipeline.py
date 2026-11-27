@@ -12,38 +12,9 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+from app.processes import PROCESS_NAMES, PROCESS_ORDER, normalize_process, process_label
 from app.store import store
 
-
-# 制茶工序顺序（下游模块按顺序消费上游产出）
-PROCESS_ORDER = [
-    "picking",       # 鲜叶采摘
-    "withering",     # 萎凋
-    "fixing",        # 杀青
-    "rolling",       # 揉捻
-    "fermentation",  # 发酵
-    "drying",        # 干燥
-    "grading",       # 精制分级
-    "blending",      # 拼配
-    "packing",       # 包装
-    "trace_code",    # 溯源码段
-    "shipment",      # 发运交接
-]
-
-# 工序中文名称
-PROCESS_NAMES = {
-    "picking": "鲜叶采摘",
-    "withering": "萎凋",
-    "fixing": "杀青",
-    "rolling": "揉捻",
-    "fermentation": "发酵",
-    "drying": "干燥",
-    "grading": "精制分级",
-    "blending": "拼配",
-    "packing": "包装",
-    "trace_code": "溯源码段",
-    "shipment": "发运交接",
-}
 
 # 每个工序特有的含水率参考字段与损耗率字段
 PROCESS_LOSS_FIELDS = {
@@ -433,15 +404,30 @@ class Pipeline:
         if sample is None:
             return None, f"留样记录 {sample_entry_id} 不存在"
 
-        process_entry = store.find(process_module, process_entry_id)
+    def link_sample_to_node(self, sample_entry_id: int,
+                            process_module: str, process_entry_id: int) -> tuple[dict[str, Any] | None, str]:
+        """将样品留样关联到具体工序记录，统一写入「工序+记录ID」的明确节点。"""
+        sample = store.find("sample", sample_entry_id)
+        if sample is None:
+            return None, f"留样记录 {sample_entry_id} 不存在"
+
+        module = normalize_process(process_module) or str(process_module)
+        if module not in PROCESS_NAMES:
+            return None, f"未知工序：{process_module}"
+        process_entry = store.find(module, process_entry_id)
         if process_entry is None:
-            return None, f"{PROCESS_NAMES.get(process_module, process_module)}记录 {process_entry_id} 不存在"
+            return None, f"{PROCESS_NAMES.get(module, module)}记录 {process_entry_id} 不存在"
 
-        sample["取样节点"] = f"{PROCESS_NAMES.get(process_module, process_module)}#{process_entry_id}"
+        sample["process_module"] = module
+        sample["process_entry_id"] = int(process_entry_id)
+        sample["取样节点"] = process_label(module, int(process_entry_id))
+        sample["取样节点来源"] = "关联工序"
+        sample["取样节点状态"] = "有效"
+        sample.pop("待核原因", None)
         store.log_event("sample", sample_entry_id, "link",
-                        {"process_module": process_module, "process_entry_id": process_entry_id})
+                        {"process_module": module, "process_entry_id": int(process_entry_id)})
 
-        return sample, f"留样记录 {sample_entry_id} 已关联到 {PROCESS_NAMES.get(process_module)}记录 {process_entry_id}"
+        return sample, f"留样记录 {sample_entry_id} 已关联到 {PROCESS_NAMES.get(module)}记录 {process_entry_id}"
 
     # ── 状态机单向前进 ──
 
